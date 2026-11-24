@@ -1,5 +1,4 @@
-﻿using MaterialDesignThemes.Wpf;
-using Snet.Utility;
+﻿using Snet.Utility;
 using Snet.Windows.Core;
 using Snet.Windows.Core.handler;
 using System.Collections.Concurrent;
