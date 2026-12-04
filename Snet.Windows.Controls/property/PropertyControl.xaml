@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:property="clr-namespace:Snet.Windows.Controls.property"
     xmlns:pt="clr-namespace:Snet.Windows.Controls.property.wpf"
     xmlns:snet="https://snet.cn/language"
     xmlns:ui="http://materialdesigninxaml.net/winfx/xaml/themes"
@@ -40,6 +41,12 @@
     <ui:Card ui:ColorZoneAssist.Mode="Standard">
         <ui:Card.Resources>
             <ResourceDictionary>
+                <DataTemplate x:Key="PropertyGridHeaderTextTemplate">
+                    <TextBlock Text="{Binding}" TextAlignment="Center" />
+                </DataTemplate>
+                <DataTemplate x:Key="PropertyGridDefaultHeaderTextTemplate">
+                    <TextBlock Text="{snet:Loc 基础数据}" TextAlignment="Center" />
+                </DataTemplate>
                 <DataTemplate x:Key="PropertyGridHeaderTemplate" DataType="GroupBox">
                     <Grid Height="31">
                         <Grid.ColumnDefinitions>
@@ -54,12 +61,13 @@
                             Margin="5,0,0,0"
                             VerticalAlignment="Center"
                             Kind="Database" />
-                        <TextBlock
+                        <ContentPresenter
+                            x:Name="SectionHeader"
                             Grid.Column="1"
                             Margin="5,0,0,0"
                             VerticalAlignment="Center"
-                            Text="{snet:Loc 基础数据}"
-                            TextAlignment="Center" />
+                            Content="{Binding Header}"
+                            ContentTemplate="{StaticResource PropertyGridHeaderTextTemplate}" />
 
                         <!--  导入导出  -->
                         <Button
@@ -155,6 +163,27 @@
                         </Button>
 
                     </Grid>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Name}" Value="基础数据">
+                            <Setter TargetName="SectionHeader" Property="Content" Value="{Binding SectionTitle, RelativeSource={RelativeSource AncestorType={x:Type property:PropertyControl}}}" />
+                        </DataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding Name}" Value="基础数据" />
+                                <Condition Binding="{Binding SectionTitle, RelativeSource={RelativeSource AncestorType={x:Type property:PropertyControl}}}" Value="{x:Null}" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="SectionHeader" Property="Content" Value="{Binding HeadText, RelativeSource={RelativeSource AncestorType={x:Type property:PropertyControl}}}" />
+                        </MultiDataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding Name}" Value="基础数据" />
+                                <Condition Binding="{Binding SectionTitle, RelativeSource={RelativeSource AncestorType={x:Type property:PropertyControl}}}" Value="{x:Null}" />
+                                <Condition Binding="{Binding HeadText, RelativeSource={RelativeSource AncestorType={x:Type property:PropertyControl}}}" Value="{x:Null}" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="SectionHeader" Property="Content" Value="{Binding}" />
+                            <Setter TargetName="SectionHeader" Property="ContentTemplate" Value="{StaticResource PropertyGridDefaultHeaderTextTemplate}" />
+                        </MultiDataTrigger>
+                    </DataTemplate.Triggers>
                 </DataTemplate>
             </ResourceDictionary>
         </ui:Card.Resources>
@@ -181,6 +210,9 @@
                 EnumAsRadioButtonsLimit="0"
                 SelectedObject="{Binding BasicsData, RelativeSource={RelativeSource AncestorType=UserControl}}"
                 TabVisibility="Collapsed">
+                <pt:PropertyGrid.Operator>
+                    <pt:PropertyGridOperator DefaultCategoryName="基础数据" />
+                </pt:PropertyGrid.Operator>
                 <pt:PropertyGrid.Resources>
                     <Style BasedOn="{StaticResource DefaultComboBoxStyle}" TargetType="{x:Type ComboBox}">
                         <Setter Property="ui:TextFieldAssist.DecorationVisibility" Value="Collapsed" />

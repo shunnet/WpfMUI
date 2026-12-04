@@ -31,6 +31,115 @@ public sealed class PropertyRegressionTests
         public int Mode { get; set; }
     }
 
+    /// <summary>为属性面板回归测试提供可读写的字符串数组，以检验回写后的集合类型。</summary>
+    private sealed class LineSettings
+    {
+        /// <summary>测试用数组；初值用于验证逐行显示，编辑后用于核对回写顺序及空白处理。</summary>
+        public string[] Values { get; set; } = ["first", "second"];
+    }
+
+    /// <summary>在 STA 调度器上验证字符串数组的逐行编辑与回写，并核对只读格式化绑定的方向。</summary>
+    [STATestMethod]
+    public void PropertyPanelEditors_StringArraysRoundTripAndReadOnlyProjectionDoesNotWriteBack()
+    {
+        var model = new LineSettings();
+        var properties = TypeDescriptor.GetProperties(model);
+        var item = new PropertyItem(properties[nameof(LineSettings.Values)]!, properties);
+        var options = new PropertyControlFactoryOptions();
+        var editors = new Snet.Windows.Controls.property.PropertyPanelEditors();
+        editors.StringLines(nameof(LineSettings.Values), 60);
+        var input = (TextBoxEx)editors.CreateControl(item, options);
+        input.DataContext = model;
+        PumpDispatcher();
+
+        Assert.AreEqual(string.Join(Environment.NewLine, model.Values), input.Text);
+        input.SetCurrentValue(TextBox.TextProperty, " one \n\n two ");
+        CollectionAssert.AreEqual(new[] { "one", "two" }, model.Values);
+
+        editors.ReadOnlyLines<string>(nameof(LineSettings.Values), 104, value => $"[{value}]");
+        var display = (TextBoxEx)editors.CreateControl(item, options);
+        display.DataContext = model;
+        PumpDispatcher();
+        Assert.IsTrue(display.IsReadOnly);
+        Assert.AreEqual("[one]" + Environment.NewLine + "[two]", display.Text);
+        Assert.AreEqual(BindingMode.OneWay, display.GetBindingExpression(TextBox.TextProperty)!.ParentBinding.Mode);
+    }
+
+    [STATestMethod]
+    public void PropertyControl_ProvidesOneBindableHeaderWithLocalizedFallback()
+    {
+        var controlType = typeof(Snet.Windows.Controls.property.PropertyControl);
+        System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(controlType.TypeHandle);
+        var header = DependencyPropertyDescriptor.FromName("HeadText", controlType, controlType);
+
+        Assert.IsNotNull(header, "The single header override must be a bindable dependency property.");
+        Assert.IsNull(header.DependencyProperty.GetMetadata(controlType).DefaultValue);
+        Assert.IsNull(controlType.GetProperty("HeadText_ZH"));
+        Assert.IsNull(controlType.GetProperty("HeadText_EN"));
+    }
+
+    [TestMethod]
+    public void PropertyControl_HeaderTemplateUsesExternalTextBeforeLocalization()
+    {
+        WpfTestHost.RunVoid(() =>
+        {
+            var localization = Snet.Windows.Core.localize.wpf.Engine.LocalizeDictionary.Instance;
+            var previousCulture = localization.Culture;
+            var resources = Application.Current.Resources.MergedDictionaries;
+            var theme = new ResourceDictionary
+            {
+                Source = new Uri("pack://application:,,,/Snet.Windows.Core;component/themes/DarkTheme.xaml")
+            };
+            resources.Add(theme);
+            try
+            {
+                var control = new Snet.Windows.Controls.property.PropertyControl();
+                var grid = (PropertyGrid)control.FindName("propertyGrid");
+                var group = new Group { Name = "\u57fa\u7840\u6570\u636e", Header = "Existing group" };
+                var presenter = new ContentPresenter { Content = group, ContentTemplate = grid.CategoryHeaderTemplate };
+                control.Content = presenter;
+
+                string ReadTitle()
+                {
+                    var size = new Size(600, 200);
+                    control.Measure(size);
+                    control.Arrange(new Rect(size));
+                    PumpDispatcher();
+                    control.UpdateLayout();
+                    var header = (ContentPresenter)presenter.ContentTemplate.FindName("SectionHeader", presenter);
+                    header.ApplyTemplate();
+                    return ((TextBlock)VisualTreeHelper.GetChild(header, 0)).Text;
+                }
+
+                localization.Culture = System.Globalization.CultureInfo.GetCultureInfo("zh-CN");
+                Assert.AreEqual("\u57fa\u7840\u6570\u636e", ReadTitle());
+                localization.Culture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+                Assert.AreEqual("Basic Data", ReadTitle());
+
+                control.HeadText = "Application header";
+                Assert.AreEqual("Application header", ReadTitle());
+                localization.Culture = System.Globalization.CultureInfo.GetCultureInfo("zh-CN");
+                Assert.AreEqual("Application header", ReadTitle());
+                control.HeadText = "\u5916\u90e8\u4e2d\u6587\u6807\u9898";
+                Assert.AreEqual("\u5916\u90e8\u4e2d\u6587\u6807\u9898", ReadTitle());
+
+                control.SectionTitle = "Existing nested title";
+                Assert.AreEqual("Existing nested title", ReadTitle());
+                control.SectionTitle = null!;
+                presenter.Content = new Group { Name = "Other", Header = "Existing category" };
+                Assert.AreEqual("Existing category", ReadTitle());
+                presenter.Content = group;
+                control.ClearValue(Snet.Windows.Controls.property.PropertyControl.HeadTextProperty);
+                Assert.AreEqual("\u57fa\u7840\u6570\u636e", ReadTitle());
+            }
+            finally
+            {
+                localization.Culture = previousCulture;
+                resources.Remove(theme);
+            }
+        });
+    }
+
     private static FrameworkElement CreateLabel(PropertyItem item)
     {
         var grid = new PropertyGrid();

@@ -19,6 +19,39 @@ namespace Snet.Windows.Controls.property
             InitializeComponent();
         }
 
+        /// <summary>最外层分组的标题。不设置时随界面语言显示默认标题。</summary>
+        public string? HeadText
+        {
+            get => (string?)GetValue(HeadTextProperty);
+            set => SetValue(HeadTextProperty, value);
+        }
+
+        public static readonly DependencyProperty HeadTextProperty =
+            DependencyProperty.Register(nameof(HeadText), typeof(string), typeof(PropertyControl),
+                new PropertyMetadata(null));
+
+        /// <summary>基础分组的标题。嵌套面板使用所属属性在当前语言下的显示名称。</summary>
+        public string SectionTitle
+        {
+            get => (string)GetValue(SectionTitleProperty);
+            set => SetValue(SectionTitleProperty, value);
+        }
+
+        /// <summary>支持按界面语言动态更新分组标题的依赖属性。</summary>
+        public static readonly DependencyProperty SectionTitleProperty =
+            DependencyProperty.Register(nameof(SectionTitle), typeof(string), typeof(PropertyControl));
+
+        /// <summary>为此面板配置属性编辑器。再次调用会替换先前的配置并刷新属性行。</summary>
+        /// <param name="configure">向新工厂注册字段规则的回调；回调返回后将工厂应用到当前面板。</param>
+        /// <exception cref="ArgumentNullException">未提供配置回调。</exception>
+        public void ConfigureEditors(Action<PropertyPanelEditors> configure)
+        {
+            ArgumentNullException.ThrowIfNull(configure);
+            var editors = new PropertyPanelEditors();
+            configure(editors);
+            propertyGrid.ControlFactory = editors;
+        }
+
         /// <summary>
         /// 获取基础数据属性的当前值。
         /// </summary>
